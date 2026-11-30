@@ -12,13 +12,14 @@ from qgis.PyQt.QtWidgets import (
     QDialog, QTabWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout, QWidget,
     QListWidget, QListWidgetItem, QAbstractItemView, QPushButton, QLabel, QComboBox,
     QDoubleSpinBox, QSpinBox, QCheckBox, QGroupBox, QLineEdit, QTextEdit, QSplitter,
-    QProgressDialog, QApplication, QMessageBox, QDialogButtonBox, QToolButton, QScrollArea,
+    QProgressDialog, QApplication, QMessageBox, QDialogButtonBox, QToolButton, QScrollArea, QFrame,
 )
 
 from ..core.papers import PAPEIS, identifica_papel, calcula_transformacao
 from ..core.scaler import (Opcoes, RedimensionadorLayout, Relatorio, escala_redonda, fmt_escala,
                            ARREDONDAR_EXATA, ARREDONDAR_PROXIMO, ARREDONDAR_CIMA)
 from ..core import exporter
+from . import tema
 
 CHAVE = "layout_scaler/"
 PERSONALIZADO = "Personalizado"
@@ -124,6 +125,30 @@ class LayoutScalerDialog(QDialog):
         self.setMinimumSize(760, 600)
         self.resize(960, 860)
         self.s = QgsSettings()
+        self._entradas = []
+        self._tema = self.s.value(CHAVE + "tema", "") or tema.tema_padrao()
+
+        # barra do topo: título + botão de tema
+        topo = QFrame()
+        topo.setObjectName("topo")
+        ht = QHBoxLayout(topo)
+        ht.setContentsMargins(14, 8, 10, 8)
+        vt = QVBoxLayout()
+        vt.setSpacing(0)
+        t1 = QLabel("Layout Scaler")
+        t1.setObjectName("appTitulo")
+        t2 = QLabel("Redimensionar e plotar layouts de impressão")
+        t2.setObjectName("appSub")
+        vt.addWidget(t1)
+        vt.addWidget(t2)
+        ht.addLayout(vt)
+        ht.addStretch()
+        self.bt_tema = QPushButton()
+        self.bt_tema.setObjectName("tema")
+        self.bt_tema.setCursor(Qt.PointingHandCursor)
+        self.bt_tema.setToolTip("Alternar entre tema claro e escuro")
+        self.bt_tema.clicked.connect(self._alterna_tema)
+        ht.addWidget(self.bt_tema)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._aba_redimensionar(), "Redimensionar")
@@ -132,6 +157,7 @@ class LayoutScalerDialog(QDialog):
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         self.log.setFont(QFont("Consolas", 9))
+        self.log.setMinimumHeight(70)
         caixa_log = QGroupBox("Relatório")
         lv = QVBoxLayout(caixa_log)
         lv.addWidget(self.log)
@@ -139,7 +165,7 @@ class LayoutScalerDialog(QDialog):
         b_copia = QPushButton("Copiar relatório")
         b_copia.clicked.connect(lambda: QApplication.clipboard().setText(self.log.toPlainText()))
         b_limpa = QPushButton("Limpar")
-        b_limpa.clicked.connect(self.log.clear)
+        b_limpa.clicked.connect(self._limpa_log)
         bl.addStretch()
         bl.addWidget(b_copia)
         bl.addWidget(b_limpa)
@@ -156,9 +182,13 @@ class LayoutScalerDialog(QDialog):
         fechar.rejected.connect(self.close)
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(10)
+        lay.addWidget(topo)
         lay.addWidget(split)
         lay.addWidget(fechar)
 
+        self._aplica_tema()
         self._carrega_config()
         self.atualiza_listas()
         ger = QgsProject.instance().layoutManager()
@@ -173,8 +203,12 @@ class LayoutScalerDialog(QDialog):
         g = QHBoxLayout(w)
 
         # lista de layouts
+        g.setContentsMargins(0, 10, 0, 0)
+        g.setSpacing(12)
         esq = QVBoxLayout()
-        esq.addWidget(QLabel("Layouts a redimensionar:"))
+        lb = QLabel("Layouts a redimensionar")
+        lb.setObjectName("secao")
+        esq.addWidget(lb)
         self.filtro_r = QLineEdit()
         self.filtro_r.setPlaceholderText("Filtrar…")
         self.filtro_r.textChanged.connect(lambda t: self._filtra(self.lista_r, t))
@@ -193,6 +227,8 @@ class LayoutScalerDialog(QDialog):
 
         # opções
         dir_ = QVBoxLayout()
+        dir_.setContentsMargins(0, 0, 6, 0)
+        dir_.setSpacing(10)
         cx_papel = QGroupBox("Papel de destino")
         f = QFormLayout(cx_papel)
         self.cb_papel = QComboBox()
@@ -213,7 +249,7 @@ class LayoutScalerDialog(QDialog):
         f.addRow("Personalizado:", hl)
         self.lb_previa = QLabel()
         self.lb_previa.setWordWrap(True)
-        self.lb_previa.setStyleSheet("color: #2a6;")
+        self.lb_previa.setObjectName("banner")
         self.lb_previa.setMinimumHeight(48)
         f.addRow(self.lb_previa)
         dir_.addWidget(cx_papel)
@@ -273,7 +309,8 @@ class LayoutScalerDialog(QDialog):
 
         dir_.addStretch()
         self.bt_redim = QPushButton("Redimensionar")
-        self.bt_redim.setMinimumHeight(32)
+        self.bt_redim.setObjectName("primario")
+        self.bt_redim.setCursor(Qt.PointingHandCursor)
         self.bt_redim.clicked.connect(self.executa_redimensionar)
         dir_.addWidget(self.bt_redim)
         painel = QWidget()
@@ -290,14 +327,19 @@ class LayoutScalerDialog(QDialog):
     def _aba_plotar(self):
         w = QWidget()
         v = QVBoxLayout(w)
+        v.setContentsMargins(0, 10, 0, 0)
+        v.setSpacing(10)
         dica = QLabel("Arraste os layouts para a fila (ou dê dois cliques). A ordem da fila é a "
                       "ordem de plotagem e de páginas no PDF único. Del remove da fila.")
         dica.setWordWrap(True)
+        dica.setObjectName("appSub")
         v.addWidget(dica)
 
         h = QHBoxLayout()
         col1 = QVBoxLayout()
-        col1.addWidget(QLabel("Layouts do projeto"))
+        lb1 = QLabel("Layouts do projeto")
+        lb1.setObjectName("secao")
+        col1.addWidget(lb1)
         self.filtro_p = QLineEdit()
         self.filtro_p.setPlaceholderText("Filtrar…")
         self.filtro_p.textChanged.connect(lambda t: self._filtra(self.lista_p, t))
@@ -322,7 +364,9 @@ class LayoutScalerDialog(QDialog):
         h.addLayout(meio)
 
         col2 = QVBoxLayout()
-        col2.addWidget(QLabel("Fila de plotagem"))
+        lb2 = QLabel("Fila de plotagem")
+        lb2.setObjectName("secao")
+        col2.addWidget(lb2)
         self.fila = FilaPlotagem()
         col2.addWidget(self.fila)
         bo = QHBoxLayout()
@@ -374,7 +418,8 @@ class LayoutScalerDialog(QDialog):
         v.addWidget(cx)
 
         self.bt_plot = QPushButton("Plotar")
-        self.bt_plot.setMinimumHeight(32)
+        self.bt_plot.setObjectName("primario")
+        self.bt_plot.setCursor(Qt.PointingHandCursor)
         self.bt_plot.clicked.connect(self.executa_plotar)
         v.addWidget(self.bt_plot)
         return w
@@ -519,13 +564,36 @@ class LayoutScalerDialog(QDialog):
 
     # ------------------------------------------------------------ relatório
     def _escreve(self, nivel, msg):
-        cores = {"titulo": "#000", "info": "#333", "aviso": "#b36b00", "erro": "#c00"}
+        self._entradas.append((nivel, msg))
+        self.log.append(self._html_log(nivel, msg))
+        QApplication.processEvents()
+
+    def _html_log(self, nivel, msg):
+        c = tema.TEMAS[self._tema]
+        cores = {"titulo": c["rel_titulo"], "info": c["rel_info"], "aviso": c["rel_aviso"],
+                 "erro": c["rel_erro"]}
         pref = {"titulo": "", "info": "&nbsp;&nbsp;&nbsp;", "aviso": "&nbsp;&nbsp;&nbsp;⚠ ",
                 "erro": "&nbsp;&nbsp;&nbsp;✖ "}
         peso = "bold" if nivel == "titulo" else "normal"
-        self.log.append(f'<span style="color:{cores[nivel]};font-weight:{peso}">'
-                        f'{pref[nivel]}{html.escape(msg)}</span>')
-        QApplication.processEvents()
+        return (f'<span style="color:{cores[nivel]};font-weight:{peso}">'
+                f'{pref[nivel]}{html.escape(msg)}</span>')
+
+    def _limpa_log(self):
+        self._entradas.clear()
+        self.log.clear()
+
+    # ------------------------------------------------------------ tema
+    def _aplica_tema(self):
+        self.setStyleSheet(tema.folha(self._tema))
+        self.bt_tema.setText("Tema claro" if self._tema == "escuro" else "Tema escuro")
+        self.log.clear()
+        for nivel, msg in self._entradas:
+            self.log.append(self._html_log(nivel, msg))
+
+    def _alterna_tema(self):
+        self._tema = "claro" if self._tema == "escuro" else "escuro"
+        self.s.setValue(CHAVE + "tema", self._tema)
+        self._aplica_tema()
 
     def _progresso(self, titulo, total):
         p = QProgressDialog(titulo, "Cancelar", 0, total, self)
