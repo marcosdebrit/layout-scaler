@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import os
+from contextlib import suppress
 
 from qgis.core import QgsApplication
 from qgis.PyQt.QtGui import QIcon
@@ -36,16 +37,12 @@ class LayoutScalerPlugin:
             self._designer_aberto(d)
 
     def unload(self):
-        try:
+        with suppress(Exception):  # sinais podem já estar desconectados
             self.iface.layoutDesignerOpened.disconnect(self._designer_aberto)
             self.iface.layoutDesignerWillBeClosed.disconnect(self._designer_fechando)
-        except Exception:
-            pass
         for d, a in list(self._acoes_designer.items()):
-            try:
+            with suppress(Exception):  # o designer pode já ter sido fechado
                 d.layoutMenu().removeAction(a)
-            except Exception:
-                pass
         self._acoes_designer.clear()
         self.iface.removePluginMenu(MENU, self.acao)
         self.iface.removeToolBarIcon(self.acao)

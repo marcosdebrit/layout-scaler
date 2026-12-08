@@ -65,15 +65,15 @@ class RedimensionarLayout(_Base):
                                                      defaultValue=0))
         self.addParameter(QgsProcessingParameterNumber(
             "LARGURA", "Largura (mm) — só para Personalizado",
-            QgsProcessingParameterNumber.Double, 0, optional=True, minValue=0))
+            QgsProcessingParameterNumber.Type.Double, 0, optional=True, minValue=0))
         self.addParameter(QgsProcessingParameterNumber(
             "ALTURA", "Altura (mm) — só para Personalizado",
-            QgsProcessingParameterNumber.Double, 0, optional=True, minValue=0))
+            QgsProcessingParameterNumber.Type.Double, 0, optional=True, minValue=0))
         self.addParameter(QgsProcessingParameterEnum(
             "ARREDONDAR", "Arredondar escala",
             ["Redonda — mais próxima", "Redonda — para cima", "Exata (só inteiro)"], defaultValue=0))
         self.addParameter(QgsProcessingParameterNumber(
-            "ALGARISMOS", "Algarismos significativos", QgsProcessingParameterNumber.Integer, 2,
+            "ALGARISMOS", "Algarismos significativos", QgsProcessingParameterNumber.Type.Integer, 2,
             minValue=1, maxValue=4))
         self.addParameter(QgsProcessingParameterBoolean(
             "SIMBOLOGIA", "Ampliar a simbologia das camadas no mapa", True))
@@ -85,7 +85,7 @@ class RedimensionarLayout(_Base):
             "MODO_PDF", "Modo do PDF",
             ["Exportar o layout criado", "Ampliar a página original"], defaultValue=0))
         self.addParameter(QgsProcessingParameterNumber(
-            "DPI", "Resolução no papel final (dpi)", QgsProcessingParameterNumber.Integer, 300,
+            "DPI", "Resolução no papel final (dpi)", QgsProcessingParameterNumber.Type.Integer, 300,
             minValue=72, maxValue=2400))
         self.addParameter(QgsProcessingParameterFileDestination(
             "PDF", "PDF de saída", "PDF (*.pdf)", optional=True, createByDefault=False))
@@ -146,7 +146,7 @@ class ExportarLayout(_Base):
     def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterLayout("LAYOUT", "Layout"))
         self.addParameter(QgsProcessingParameterNumber(
-            "DPI", "Resolução (dpi) — 0 usa a do layout", QgsProcessingParameterNumber.Integer, 0,
+            "DPI", "Resolução (dpi) — 0 usa a do layout", QgsProcessingParameterNumber.Type.Integer, 0,
             minValue=0, maxValue=2400))
         self.addParameter(QgsProcessingParameterFileDestination(
             "OUTPUT", "Arquivo de saída", "PDF (*.pdf);;PNG (*.png)"))

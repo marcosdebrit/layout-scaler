@@ -9,7 +9,7 @@ nas camadas do projeto.
 """
 import math
 import re
-import xml.etree.ElementTree as ET
+from contextlib import suppress
 
 from qgis.core import (
     QgsProject, QgsLayoutExporter, QgsLayoutItem, QgsLayoutItemPage,
@@ -157,38 +157,53 @@ class EscalaXml:
                 return None
         return sep.join(out) if sep else out[0]
 
+    @staticmethod
+    def _filhos(el):
+        f = el.firstChildElement()
+        while not f.isNull():
+            yield f
+            f = f.nextSiblingElement()
+
     def _elemento(self, el):
-        at = el.attrib
-        for k in list(at):
+        """Percorre o DOM do QGIS (QDomElement) e amplia os valores em unidade de papel."""
+        attrs = el.attributes()
+        nomes = [attrs.item(i).toAttr().name() for i in range(attrs.count())]
+        for k in nomes:
             for u in _candidatos(k):
-                if u != k and at.get(u) in UNIDADES_PAPEL:
-                    novo = self._num(at[k])
+                if u != k and el.hasAttribute(u) and el.attribute(u) in UNIDADES_PAPEL:
+                    novo = self._num(el.attribute(k))
                     if novo is not None:
-                        at[k] = novo
+                        el.setAttribute(k, novo)
                     break
+        filhos = list(self._filhos(el))
         for tag, kn, kv in (("Option", "name", "value"), ("prop", "k", "v")):
-            filhos = {f.get(kn): f for f in el if f.tag == tag and f.get(kn) is not None}
-            for k, f in filhos.items():
+            mapa = {f.attribute(kn): f for f in filhos if f.tagName() == tag and f.hasAttribute(kn)}
+            for k, f in mapa.items():
                 for u in _candidatos(k):
-                    if u != k and u in filhos and filhos[u].get(kv) in UNIDADES_PAPEL:
-                        novo = self._num(f.get(kv, ""))
+                    if u != k and u in mapa and mapa[u].attribute(kv) in UNIDADES_PAPEL:
+                        novo = self._num(f.attribute(kv))
                         if novo is not None:
-                            f.set(kv, novo)
+                            f.setAttribute(kv, novo)
                         break
-        for f in el:
+        for f in filhos:
             self._elemento(f)
 
     def texto(self, xml):
-        raiz = ET.fromstring(xml)
+        """Estilo de camada (XML gerado pelo próprio QGIS) com a simbologia ampliada."""
+        doc = QDomDocument()
+        doc.setContent(xml)
+        raiz = doc.documentElement()
+        if raiz.isNull():
+            raise ValueError("estilo sem XML válido")
         self._elemento(raiz)
-        return ET.tostring(raiz, encoding="unicode")
+        return doc.toString(-1)
 
     def _via_dom(self, escrever, ler):
         doc = QDomDocument()
-        doc.appendChild(escrever(doc))
-        d2 = QDomDocument()
-        d2.setContent(self.texto(doc.toString()))
-        return ler(d2.documentElement())
+        el = escrever(doc)
+        doc.appendChild(el)
+        self._elemento(el)
+        return ler(el)
 
     def simbolo(self, sym):
         if sym is None:
@@ -212,10 +227,8 @@ class RedimensionadorLayout:
     # ------------------------------------------------ utilidades
     def _mult(self, obj, getter, setter=None):
         setter = setter or "set" + getter[0].upper() + getter[1:]
-        try:
+        with suppress(Exception):  # item sem essa propriedade nesta versão do QGIS
             getattr(obj, setter)(getattr(obj, getter)() * self.fator)
-        except Exception:
-            pass
 
     def _simbolo(self, obj, getter, setter=None):
         setter = setter or "set" + getter[0].upper() + getter[1:]
@@ -316,26 +329,24 @@ class RedimensionadorLayout:
             r = lyr.renderer()
             if r.type() == "RuleRenderer":
                 self.rel.aviso(f"'{lyr.name()}' usa regras: confira regras com faixa de escala")
-            try:
-                from qgis.core import QgsRenderContext
-                ctx = QgsRenderContext()
-                for sym in r.symbols(ctx):
-                    for sl in sym.symbolLayers():
-                        if sl.dataDefinedProperties().hasActiveProperties():
-                            self.rel.aviso(f"'{lyr.name()}' tem propriedades definidas por "
-                                           f"expressão na simbologia: não são ampliadas")
-                            raise StopIteration
-            except StopIteration:
-                pass
-            except Exception:
-                pass
+            if self._tem_expressao(r):
+                self.rel.aviso(f"'{lyr.name()}' tem propriedades definidas por "
+                               f"expressão na simbologia: não são ampliadas")
+
+    @staticmethod
+    def _tem_expressao(renderer):
+        from qgis.core import QgsRenderContext
+        with suppress(Exception):
+            for sym in renderer.symbols(QgsRenderContext()):
+                for sl in sym.symbolLayers():
+                    if sl.dataDefinedProperties().hasActiveProperties():
+                        return True
+        return False
 
     # ------------------------------------------------ conteúdo dos itens
     def _conteudo(self, item):
-        try:
+        with suppress(Exception):
             item.setFrameStrokeWidth(self._medida(item.frameStrokeWidth()))
-        except Exception:
-            pass
 
         if isinstance(item, QgsLayoutItemLabel):
             item.setTextFormat(self.xml.formato_texto(item.textFormat()))
@@ -346,17 +357,17 @@ class RedimensionadorLayout:
             if depois != antes:
                 item.setText(depois)
                 self.rel.info(f"Texto ajustado em '{item.displayName()[:40]}'")
-            if item.mode() == QgsLayoutItemLabel.ModeHtml:
+            if item.mode() == QgsLayoutItemLabel.Mode.ModeHtml:
                 self.rel.aviso(f"Rótulo HTML '{item.displayName()[:40]}': tamanhos definidos no "
                                f"HTML/CSS não são ampliados")
 
         elif isinstance(item, QgsLayoutItemLegend):
-            for s in (QgsLegendStyle.Title, QgsLegendStyle.Group, QgsLegendStyle.Subgroup,
-                      QgsLegendStyle.Symbol, QgsLegendStyle.SymbolLabel):
+            for s in (QgsLegendStyle.Style.Title, QgsLegendStyle.Style.Group, QgsLegendStyle.Style.Subgroup,
+                      QgsLegendStyle.Style.Symbol, QgsLegendStyle.Style.SymbolLabel):
                 st = item.style(s)
                 st.setTextFormat(self.xml.formato_texto(st.textFormat()))
-                for lado in (QgsLegendStyle.Top, QgsLegendStyle.Bottom,
-                             QgsLegendStyle.Left, QgsLegendStyle.Right):
+                for lado in (QgsLegendStyle.Side.Top, QgsLegendStyle.Side.Bottom,
+                             QgsLegendStyle.Side.Left, QgsLegendStyle.Side.Right):
                     st.setMargin(lado, st.margin(lado) * self.fator)
                 item.setStyle(s, st)
             for g in ("symbolWidth", "symbolHeight", "wmsLegendWidth", "wmsLegendHeight",
@@ -374,17 +385,13 @@ class RedimensionadorLayout:
                       "divisionLineSymbol", "subdivisionLineSymbol"):
                 self._simbolo(item, g)
             item.setUnitsPerSegment(item.unitsPerSegment())
-            try:
+            with suppress(Exception):
                 item.resizeToMinimumWidth()
-            except Exception:
-                pass
 
         elif isinstance(item, QgsLayoutItemShape):
             self._simbolo(item, "symbol")
-            try:
+            with suppress(Exception):
                 item.setCornerRadius(self._medida(item.cornerRadius()))
-            except Exception:
-                pass
 
         elif isinstance(item, (QgsLayoutItemPolyline, QgsLayoutItemPolygon)):
             self._simbolo(item, "symbol")
@@ -393,10 +400,8 @@ class RedimensionadorLayout:
                 self._mult(item, "arrowHeadStrokeWidth")
 
         elif isinstance(item, QgsLayoutItemMap):
-            try:
+            with suppress(Exception):
                 item.setLabelMargin(self._medida(item.labelMargin()))
-            except Exception:
-                pass
             for g in item.grids().asList():
                 g.setAnnotationTextFormat(self.xml.formato_texto(g.annotationTextFormat()))
                 for a in ("annotationFrameDistance", "frameWidth", "frameMargin",
@@ -544,13 +549,13 @@ class RedimensionadorLayout:
         col = layout.pageCollection()
         for n in range(col.pageCount()):
             pl = QPageLayout(QPageSize(QSizeF(self.alvo_larg, self.alvo_alt),
-                                       QPageSize.Millimeter, self.op.rotulo_papel(),
-                                       QPageSize.ExactMatch),
-                             QPageLayout.Portrait, QMarginsF(0, 0, 0, 0))
+                                       QPageSize.Unit.Millimeter, self.op.rotulo_papel(),
+                                       QPageSize.SizeMatchPolicy.ExactMatch),
+                             QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0))
             writer.setPageLayout(pl)
             if painter is None:
                 painter = QPainter(writer)
-                painter.setRenderHint(QPainter.Antialiasing, True)
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             else:
                 writer.newPage()
             exp.renderPage(painter, n)
@@ -558,9 +563,9 @@ class RedimensionadorLayout:
             painter.end()
 
     _ALINH = {
-        QgsScaleBarSettings.AlignLeft: Qt.AlignLeft,
-        QgsScaleBarSettings.AlignMiddle: Qt.AlignHCenter,
-        QgsScaleBarSettings.AlignRight: Qt.AlignRight,
+        QgsScaleBarSettings.AlignLeft: Qt.AlignmentFlag.AlignLeft,
+        QgsScaleBarSettings.AlignMiddle: Qt.AlignmentFlag.AlignHCenter,
+        QgsScaleBarSettings.AlignRight: Qt.AlignmentFlag.AlignRight,
     }
 
     def _rotulo_escala_numerica(self, layout, sb):
@@ -570,8 +575,8 @@ class RedimensionadorLayout:
         lab = QgsLayoutItemLabel(layout)
         lab.setText("1:" + fmt_escala(round(mapa.scale() / self.fator)))
         lab.setTextFormat(sb.textFormat())
-        lab.setHAlign(self._ALINH.get(sb.alignment(), Qt.AlignHCenter))
-        lab.setVAlign(Qt.AlignVCenter)
+        lab.setHAlign(self._ALINH.get(sb.alignment(), Qt.AlignmentFlag.AlignHCenter))
+        lab.setVAlign(Qt.AlignmentFlag.AlignVCenter)
         lab.setMarginX(0)
         lab.setMarginY(0)
         lab.setFrameEnabled(sb.frameEnabled())

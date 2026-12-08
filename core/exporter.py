@@ -2,18 +2,19 @@
 """Exportação em lote de layouts do Gerenciador para PDF/PNG."""
 import os
 import re
+from contextlib import suppress
 
 from qgis.core import QgsLayoutExporter, QgsUnitTypes, QgsLayoutMeasurementConverter
 from qgis.PyQt.QtCore import QSizeF, QMarginsF
 from qgis.PyQt.QtGui import QPainter, QPdfWriter, QPageSize, QPageLayout
 
 _ERROS = {
-    QgsLayoutExporter.Canceled: "cancelado",
-    QgsLayoutExporter.MemoryError: "memória insuficiente",
-    QgsLayoutExporter.FileError: "não foi possível gravar o arquivo (está aberto em outro programa?)",
-    QgsLayoutExporter.PrintError: "erro de impressão",
-    QgsLayoutExporter.SvgLayerError: "erro em camada SVG",
-    QgsLayoutExporter.IteratorError: "erro no atlas",
+    QgsLayoutExporter.ExportResult.Canceled: "cancelado",
+    QgsLayoutExporter.ExportResult.MemoryError: "memória insuficiente",
+    QgsLayoutExporter.ExportResult.FileError: "não foi possível gravar o arquivo (está aberto em outro programa?)",
+    QgsLayoutExporter.ExportResult.PrintError: "erro de impressão",
+    QgsLayoutExporter.ExportResult.SvgLayerError: "erro em camada SVG",
+    QgsLayoutExporter.ExportResult.IteratorError: "erro no atlas",
 }
 
 
@@ -66,7 +67,7 @@ def dpi_seguro(dpi, maior_lado_mm, aviso=None, nome=""):
 def _checa(res, err=""):
     if isinstance(res, tuple):
         res, err = res[0], res[1]
-    if res != QgsLayoutExporter.Success:
+    if res != QgsLayoutExporter.ExportResult.Success:
         raise RuntimeError(err or _ERROS.get(res, f"código {res}"))
 
 
@@ -130,6 +131,13 @@ def exporta_layout(layout, pasta, pdf=True, png=False, dpi=None, recortar_png=Fa
     return gerados
 
 
+def _excluida(pagina):
+    """Página marcada para não exportar (propriedade que não existe em QGIS antigos)."""
+    with suppress(Exception):
+        return bool(pagina.excludeFromExports())
+    return False
+
+
 def exporta_pdf_unico(layouts, caminho, dpi=300, progresso=None, aviso=None):
     """
     Junta vários layouts em um único PDF (uma página por página de layout),
@@ -153,20 +161,17 @@ def exporta_pdf_unico(layouts, caminho, dpi=300, progresso=None, aviso=None):
         try:
             for n in range(col.pageCount()):
                 pg = col.page(n)
-                try:
-                    if pg.excludeFromExports():
-                        continue
-                except Exception:
-                    pass
+                if _excluida(pg):
+                    continue
                 tam = QgsLayoutMeasurementConverter().convert(pg.pageSize(),
                                                               QgsUnitTypes.LayoutMillimeters)
                 pl = QPageLayout(QPageSize(QSizeF(tam.width(), tam.height()),
-                                           QPageSize.Millimeter, "", QPageSize.ExactMatch),
-                                 QPageLayout.Portrait, QMarginsF(0, 0, 0, 0))
+                                           QPageSize.Unit.Millimeter, "", QPageSize.SizeMatchPolicy.ExactMatch),
+                                 QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0))
                 writer.setPageLayout(pl)
                 if painter is None:
                     painter = QPainter(writer)
-                    painter.setRenderHint(QPainter.Antialiasing, True)
+                    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
                 else:
                     writer.newPage()
                 exp.renderPage(painter, n)

@@ -51,16 +51,16 @@ class ListaProjeto(QListWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.fila = None
-        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragEnabled(True)
         self.setAcceptDrops(True)
-        self.setDragDropMode(QAbstractItemView.DragDrop)
-        self.setDefaultDropAction(Qt.CopyAction)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.setDefaultDropAction(Qt.DropAction.CopyAction)
 
     def dropEvent(self, ev):
         if ev.source() is self.fila and self.fila is not None:
             self.fila.remove_selecionados()
-            ev.setDropAction(Qt.CopyAction)
+            ev.setDropAction(Qt.DropAction.CopyAction)
             ev.accept()
         else:
             ev.ignore()
@@ -72,21 +72,21 @@ class FilaPlotagem(QListWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.origem = None
-        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragEnabled(True)
         self.setAcceptDrops(True)
         self.setDropIndicatorShown(True)
-        self.setDragDropMode(QAbstractItemView.DragDrop)
-        self.setDefaultDropAction(Qt.MoveAction)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
 
     def nomes(self):
-        return [self.item(i).data(Qt.UserRole) for i in range(self.count())]
+        return [self.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.count())]
 
     def adiciona(self, nome, texto=None, linha=-1):
         if nome in self.nomes():
             return
         it = QListWidgetItem(texto or nome)
-        it.setData(Qt.UserRole, nome)
+        it.setData(Qt.ItemDataRole.UserRole, nome)
         if linha < 0:
             self.addItem(it)
         else:
@@ -100,10 +100,10 @@ class FilaPlotagem(QListWidget):
         if ev.source() is self.origem and self.origem is not None:
             destino = self.indexAt(ev.pos()).row()
             for it in self.origem.selectedItems():
-                self.adiciona(it.data(Qt.UserRole), it.text(), destino)
+                self.adiciona(it.data(Qt.ItemDataRole.UserRole), it.text(), destino)
                 if destino >= 0:
                     destino += 1
-            ev.setDropAction(Qt.CopyAction)
+            ev.setDropAction(Qt.DropAction.CopyAction)
             ev.accept()
         elif ev.source() is self:
             super().dropEvent(ev)
@@ -111,7 +111,7 @@ class FilaPlotagem(QListWidget):
             ev.ignore()
 
     def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+        if ev.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self.remove_selecionados()
         else:
             super().keyPressEvent(ev)
@@ -147,7 +147,7 @@ class LayoutScalerDialog(QDialog):
         ht.addStretch()
         self.bt_tema = QPushButton()
         self.bt_tema.setObjectName("tema")
-        self.bt_tema.setCursor(Qt.PointingHandCursor)
+        self.bt_tema.setCursor(Qt.CursorShape.PointingHandCursor)
         self.bt_tema.setToolTip("Alternar entre tema claro e escuro")
         self.bt_tema.clicked.connect(self._alterna_tema)
         ht.addWidget(self.bt_tema)
@@ -174,7 +174,7 @@ class LayoutScalerDialog(QDialog):
         bl.addWidget(b_limpa)
         lv.addLayout(bl)
 
-        split = QSplitter(Qt.Vertical)
+        split = QSplitter(Qt.Orientation.Vertical)
         split.addWidget(self.tabs)
         split.addWidget(caixa_log)
         split.setStretchFactor(0, 4)
@@ -224,7 +224,7 @@ class LayoutScalerDialog(QDialog):
         self.lista_r.currentItemChanged.connect(self._atualiza_previa)
         esq.addWidget(self.lista_r)
         bt = QHBoxLayout()
-        for txt, val in (("Marcar todos", Qt.Checked), ("Desmarcar", Qt.Unchecked)):
+        for txt, val in (("Marcar todos", Qt.CheckState.Checked), ("Desmarcar", Qt.CheckState.Unchecked)):
             b = QPushButton(txt)
             b.clicked.connect(lambda _, v=val: self._marca_todos(v))
             bt.addWidget(b)
@@ -316,15 +316,15 @@ class LayoutScalerDialog(QDialog):
         dir_.addStretch()
         self.bt_redim = QPushButton("Redimensionar")
         self.bt_redim.setObjectName("primario")
-        self.bt_redim.setCursor(Qt.PointingHandCursor)
+        self.bt_redim.setCursor(Qt.CursorShape.PointingHandCursor)
         self.bt_redim.clicked.connect(self.executa_redimensionar)
         dir_.addWidget(self.bt_redim)
         painel = QWidget()
         painel.setLayout(dir_)
         rolagem = QScrollArea()
         rolagem.setWidgetResizable(True)
-        rolagem.setFrameShape(QScrollArea.NoFrame)
-        rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        rolagem.setFrameShape(QScrollArea.Shape.NoFrame)
+        rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         rolagem.setWidget(painel)
         g.addWidget(rolagem, 2)
         return w
@@ -386,7 +386,7 @@ class LayoutScalerDialog(QDialog):
 
         self.lista_p.fila = self.fila
         self.fila.origem = self.lista_p
-        self.lista_p.itemDoubleClicked.connect(lambda it: self.fila.adiciona(it.data(Qt.UserRole), it.text()))
+        self.lista_p.itemDoubleClicked.connect(lambda it: self.fila.adiciona(it.data(Qt.ItemDataRole.UserRole), it.text()))
         self.fila.itemDoubleClicked.connect(lambda it: self.fila.takeItem(self.fila.row(it)))
 
         cx = QGroupBox("Opções de exportação")
@@ -425,7 +425,7 @@ class LayoutScalerDialog(QDialog):
 
         self.bt_plot = QPushButton("Plotar")
         self.bt_plot.setObjectName("primario")
-        self.bt_plot.setCursor(Qt.PointingHandCursor)
+        self.bt_plot.setCursor(Qt.CursorShape.PointingHandCursor)
         self.bt_plot.clicked.connect(self.executa_plotar)
         v.addWidget(self.bt_plot)
         return w
@@ -449,7 +449,7 @@ class LayoutScalerDialog(QDialog):
         self.lista_t.itemChanged.connect(self._invalida_busca)
         esq.addWidget(self.lista_t)
         bt = QHBoxLayout()
-        for txt, val in (("Marcar todos", Qt.Checked), ("Desmarcar", Qt.Unchecked)):
+        for txt, val in (("Marcar todos", Qt.CheckState.Checked), ("Desmarcar", Qt.CheckState.Unchecked)):
             b = QPushButton(txt)
             b.clicked.connect(lambda _, v=val: self._marca_todos(v, self.lista_t))
             bt.addWidget(b)
@@ -494,21 +494,21 @@ class LayoutScalerDialog(QDialog):
         self.tab_ocorr = QTableWidget(0, 3)
         self.tab_ocorr.setHorizontalHeaderLabels(["Layout / rótulo", "Texto atual", "Texto novo"])
         self.tab_ocorr.verticalHeader().setVisible(False)
-        self.tab_ocorr.setSelectionMode(QAbstractItemView.NoSelection)
-        self.tab_ocorr.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tab_ocorr.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.tab_ocorr.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tab_ocorr.setWordWrap(False)
         cab = self.tab_ocorr.horizontalHeader()
-        cab.setSectionResizeMode(0, QHeaderView.Interactive)
+        cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
         self.tab_ocorr.setColumnWidth(0, 190)
-        self.tab_ocorr.setTextElideMode(Qt.ElideRight)
-        cab.setSectionResizeMode(1, QHeaderView.Stretch)
-        cab.setSectionResizeMode(2, QHeaderView.Stretch)
+        self.tab_ocorr.setTextElideMode(Qt.TextElideMode.ElideRight)
+        cab.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        cab.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         v2.addWidget(self.tab_ocorr)
         dir_.addWidget(cx2, 1)
 
         self.bt_subst = QPushButton("Substituir")
         self.bt_subst.setObjectName("primario")
-        self.bt_subst.setCursor(Qt.PointingHandCursor)
+        self.bt_subst.setCursor(Qt.CursorShape.PointingHandCursor)
         self.bt_subst.setEnabled(False)
         self.bt_subst.clicked.connect(self.executa_substituir)
         dir_.addWidget(self.bt_subst)
@@ -518,10 +518,10 @@ class LayoutScalerDialog(QDialog):
 
     # ------------------------------------------------------------ listas
     def atualiza_listas(self):
-        marcados = {self.lista_r.item(i).data(Qt.UserRole) for i in range(self.lista_r.count())
-                    if self.lista_r.item(i).checkState() == Qt.Checked}
-        marcados_t = {self.lista_t.item(i).data(Qt.UserRole) for i in range(self.lista_t.count())
-                      if self.lista_t.item(i).checkState() == Qt.Checked}
+        marcados = {self.lista_r.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.lista_r.count())
+                    if self.lista_r.item(i).checkState() == Qt.CheckState.Checked}
+        marcados_t = {self.lista_t.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.lista_t.count())
+                      if self.lista_t.item(i).checkState() == Qt.CheckState.Checked}
         primeira = self.lista_t.count() == 0
         self.lista_r.blockSignals(True)
         self.lista_t.blockSignals(True)
@@ -534,22 +534,22 @@ class LayoutScalerDialog(QDialog):
             nomes.append(nome)
             texto = f"{nome}   [{_descricao(lay)}]"
             a = QListWidgetItem(texto)
-            a.setData(Qt.UserRole, nome)
-            a.setFlags(a.flags() | Qt.ItemIsUserCheckable)
-            a.setCheckState(Qt.Checked if nome in marcados else Qt.Unchecked)
+            a.setData(Qt.ItemDataRole.UserRole, nome)
+            a.setFlags(a.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            a.setCheckState(Qt.CheckState.Checked if nome in marcados else Qt.CheckState.Unchecked)
             self.lista_r.addItem(a)
             t = QListWidgetItem(texto)
-            t.setData(Qt.UserRole, nome)
-            t.setFlags(t.flags() | Qt.ItemIsUserCheckable)
-            t.setCheckState(Qt.Checked if (primeira or nome in marcados_t) else Qt.Unchecked)
+            t.setData(Qt.ItemDataRole.UserRole, nome)
+            t.setFlags(t.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            t.setCheckState(Qt.CheckState.Checked if (primeira or nome in marcados_t) else Qt.CheckState.Unchecked)
             self.lista_t.addItem(t)
             b = QListWidgetItem(texto)
-            b.setData(Qt.UserRole, nome)
+            b.setData(Qt.ItemDataRole.UserRole, nome)
             self.lista_p.addItem(b)
         self.lista_r.blockSignals(False)
         self.lista_t.blockSignals(False)
         for i in reversed(range(self.fila.count())):
-            if self.fila.item(i).data(Qt.UserRole) not in nomes:
+            if self.fila.item(i).data(Qt.ItemDataRole.UserRole) not in nomes:
                 self.fila.takeItem(i)
         self._filtra(self.lista_r, self.filtro_r.text())
         self._filtra(self.lista_p, self.filtro_p.text())
@@ -576,20 +576,20 @@ class LayoutScalerDialog(QDialog):
         self.atualiza_listas()
         for i in range(self.lista_r.count()):
             it = self.lista_r.item(i)
-            it.setCheckState(Qt.Checked if it.data(Qt.UserRole) == nome else Qt.Unchecked)
-            if it.data(Qt.UserRole) == nome:
+            it.setCheckState(Qt.CheckState.Checked if it.data(Qt.ItemDataRole.UserRole) == nome else Qt.CheckState.Unchecked)
+            if it.data(Qt.ItemDataRole.UserRole) == nome:
                 self.lista_r.setCurrentItem(it)
         self.tabs.setCurrentIndex(0)
 
     def _add_sel(self):
         for it in self.lista_p.selectedItems():
-            self.fila.adiciona(it.data(Qt.UserRole), it.text())
+            self.fila.adiciona(it.data(Qt.ItemDataRole.UserRole), it.text())
 
     def _add_todos(self):
         for i in range(self.lista_p.count()):
             it = self.lista_p.item(i)
             if not it.isHidden():
-                self.fila.adiciona(it.data(Qt.UserRole), it.text())
+                self.fila.adiciona(it.data(Qt.ItemDataRole.UserRole), it.text())
 
     def _move(self, d):
         r = self.fila.currentRow()
@@ -635,8 +635,8 @@ class LayoutScalerDialog(QDialog):
         out = []
         for i in range(self.lista_r.count()):
             it = self.lista_r.item(i)
-            if it.checkState() == Qt.Checked:
-                lay = ger.layoutByName(it.data(Qt.UserRole))
+            if it.checkState() == Qt.CheckState.Checked:
+                lay = ger.layoutByName(it.data(Qt.ItemDataRole.UserRole))
                 if lay is not None:
                     out.append(lay)
         return out
@@ -645,7 +645,7 @@ class LayoutScalerDialog(QDialog):
         it = self.lista_r.currentItem()
         lay = None
         if it is not None:
-            lay = QgsProject.instance().layoutManager().layoutByName(it.data(Qt.UserRole))
+            lay = QgsProject.instance().layoutManager().layoutByName(it.data(Qt.ItemDataRole.UserRole))
         if lay is None:
             sel = self._marcados()
             lay = sel[0] if sel else None
@@ -703,7 +703,7 @@ class LayoutScalerDialog(QDialog):
 
     def _progresso(self, titulo, total):
         p = QProgressDialog(titulo, "Cancelar", 0, total, self)
-        p.setWindowModality(Qt.WindowModal)
+        p.setWindowModality(Qt.WindowModality.WindowModal)
         p.setMinimumDuration(0)
         p.setValue(0)
         return p
@@ -821,8 +821,8 @@ class LayoutScalerDialog(QDialog):
         out = []
         for i in range(self.lista_t.count()):
             it = self.lista_t.item(i)
-            if it.checkState() == Qt.Checked:
-                lay = ger.layoutByName(it.data(Qt.UserRole))
+            if it.checkState() == Qt.CheckState.Checked:
+                lay = ger.layoutByName(it.data(Qt.ItemDataRole.UserRole))
                 if lay is not None:
                     out.append(lay)
         return out
@@ -859,13 +859,13 @@ class LayoutScalerDialog(QDialog):
         for r, o in enumerate(oc):
             a = QTableWidgetItem(f"{o.layout.name()} / {o.nome_item}")
             a.setToolTip(f"Layout: {o.layout.name()} — rótulo: {o.nome_item}")
-            a.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
-            a.setCheckState(Qt.Checked)
+            a.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            a.setCheckState(Qt.CheckState.Checked)
             self.tab_ocorr.setItem(r, 0, a)
             for c, t in ((1, o.atual), (2, o.novo)):
                 it = QTableWidgetItem(self._uma_linha(t))
                 it.setToolTip(t)
-                it.setFlags(Qt.ItemIsEnabled)
+                it.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 self.tab_ocorr.setItem(r, c, it)
         n_lay = len({o.layout.name() for o in oc})
         if oc:
@@ -879,7 +879,7 @@ class LayoutScalerDialog(QDialog):
 
     def executa_substituir(self):
         escolhidas = [o for r, o in enumerate(self._ocorrencias)
-                      if self.tab_ocorr.item(r, 0).checkState() == Qt.Checked]
+                      if self.tab_ocorr.item(r, 0).checkState() == Qt.CheckState.Checked]
         if not escolhidas:
             QMessageBox.information(self, "Layout Scaler", "Nenhuma ocorrência marcada.")
             return

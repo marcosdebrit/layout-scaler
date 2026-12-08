@@ -1,10 +1,11 @@
 [general]
 name=Layout Scaler
 qgisMinimumVersion=3.28
-qgisMaximumVersion=3.99
+qgisMaximumVersion=4.99
+supportsQt6=True
 description=Resizes print layouts between paper sizes (e.g. A3 → A0) scaling everything proportionally, and batch-plots layouts to PDF/PNG.
 about=Converts print layouts between paper sizes (ISO A series, Letter, Legal, Tabloid or custom), enlarging or reducing items, fonts, legends, scale bars, HTML/attribute tables, frames, grids and the layer symbology inside map items proportionally. Rounds map scales (e.g. 1:14,142 → 1:14,000), fixes scales and paper names written in labels, and creates the new layout in the Layout Manager and/or exports it to PDF. Includes a drag-and-drop plot queue to export many layouts to PDF/PNG or a single merged PDF, plus Processing algorithms for batch use and models. Also finds and replaces text in the labels of many layouts at once. Interface in Brazilian Portuguese.
-version=1.2.0
+version=1.2.1
 author=Marcos de Brito
 email=marcosbrito13@hotmail.com
 tags=layout, print, paper size, A0, A3, scale, export, pdf, png, batch, plot, impressão, layout de impressão
@@ -16,7 +17,8 @@ hasProcessingProvider=yes
 homepage=https://github.com/marcosdebrit/layout-scaler
 repository=https://github.com/marcosdebrit/layout-scaler
 tracker=https://github.com/marcosdebrit/layout-scaler/issues
-changelog=1.2.0 — New: Replace Text in Layouts (tab and Processing algorithm) — finds text in layout labels and replaces only the match or the whole label, with preview and undo.
+changelog=1.2.1 — QGIS 4 / Qt6 support. Security scan fixes: layer styles are parsed with Qt DOM instead of xml.etree, and silent exception handlers were made explicit.
+    1.2.0 — New: Replace Text in Layouts (tab and Processing algorithm) — finds text in layout labels and replaces only the match or the whole label, with preview and undo.
     1.1.0 — New modern interface with light and dark themes (toggle button, follows QGIS by default).
     1.0.1 — Fix: PDF/PNG cut off on large papers at high dpi (Qt 32767 px limit); dpi is now capped automatically with a warning in the report.
     1.0.0 — First release: proportional resizing between paper sizes, scale rounding, symbology scaling, PDF/PNG plot queue, merged PDF and Processing algorithms.
