@@ -12,13 +12,15 @@ from qgis.PyQt.QtWidgets import (
     QDialog, QTabWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout, QWidget,
     QListWidget, QListWidgetItem, QAbstractItemView, QPushButton, QLabel, QComboBox,
     QDoubleSpinBox, QSpinBox, QCheckBox, QGroupBox, QLineEdit, QTextEdit, QSplitter,
-    QProgressDialog, QApplication, QMessageBox, QDialogButtonBox, QToolButton, QScrollArea, QFrame,
+    QProgressDialog, QApplication, QMessageBox, QToolButton, QScrollArea, QFrame,
+    QTableWidget, QTableWidgetItem, QHeaderView,
 )
 
 from ..core.papers import PAPEIS, identifica_papel, calcula_transformacao
 from ..core.scaler import (Opcoes, RedimensionadorLayout, Relatorio, escala_redonda, fmt_escala,
                            ARREDONDAR_EXATA, ARREDONDAR_PROXIMO, ARREDONDAR_CIMA)
 from ..core import exporter
+from ..core import textos
 from . import tema
 
 CHAVE = "layout_scaler/"
@@ -153,6 +155,7 @@ class LayoutScalerDialog(QDialog):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._aba_redimensionar(), "Redimensionar")
         self.tabs.addTab(self._aba_plotar(), "Plotar (PDF / PNG)")
+        self.tabs.addTab(self._aba_substituir(), "Substituir texto")
 
         self.log = QTextEdit()
         self.log.setReadOnly(True)
@@ -178,15 +181,18 @@ class LayoutScalerDialog(QDialog):
         split.setStretchFactor(1, 1)
         split.setSizes([680, 150])
 
-        fechar = QDialogButtonBox(QDialogButtonBox.Close)
-        fechar.rejected.connect(self.close)
+        fechar = QHBoxLayout()
+        fechar.addStretch()
+        bt_fechar = QPushButton("Fechar")
+        bt_fechar.clicked.connect(self.close)
+        fechar.addWidget(bt_fechar)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(10)
         lay.addWidget(topo)
         lay.addWidget(split)
-        lay.addWidget(fechar)
+        lay.addLayout(fechar)
 
         self._aplica_tema()
         self._carrega_config()
@@ -424,12 +430,103 @@ class LayoutScalerDialog(QDialog):
         v.addWidget(self.bt_plot)
         return w
 
+    # ------------------------------------------------------------ aba 3
+    def _aba_substituir(self):
+        w = QWidget()
+        g = QHBoxLayout(w)
+        g.setContentsMargins(0, 10, 0, 0)
+        g.setSpacing(12)
+
+        esq = QVBoxLayout()
+        lb = QLabel("Procurar nos layouts")
+        lb.setObjectName("secao")
+        esq.addWidget(lb)
+        self.filtro_t = QLineEdit()
+        self.filtro_t.setPlaceholderText("Filtrar…")
+        self.filtro_t.textChanged.connect(lambda t: self._filtra(self.lista_t, t))
+        esq.addWidget(self.filtro_t)
+        self.lista_t = QListWidget()
+        self.lista_t.itemChanged.connect(self._invalida_busca)
+        esq.addWidget(self.lista_t)
+        bt = QHBoxLayout()
+        for txt, val in (("Marcar todos", Qt.Checked), ("Desmarcar", Qt.Unchecked)):
+            b = QPushButton(txt)
+            b.clicked.connect(lambda _, v=val: self._marca_todos(v, self.lista_t))
+            bt.addWidget(b)
+        esq.addLayout(bt)
+        g.addLayout(esq, 1)
+
+        dir_ = QVBoxLayout()
+        dir_.setSpacing(10)
+        cx = QGroupBox("Procurar e substituir")
+        f = QFormLayout(cx)
+        self.ed_procura = QLineEdit()
+        self.ed_procura.setPlaceholderText("ex.: 24/09/2026")
+        self.ed_novo = QLineEdit()
+        self.ed_novo.setPlaceholderText("deixe vazio para apagar o trecho")
+        f.addRow("Procurar:", self.ed_procura)
+        f.addRow("Substituir por:", self.ed_novo)
+        self.cb_modo_t = QComboBox()
+        self.cb_modo_t.addItem("Só o trecho encontrado", textos.TRECHO)
+        self.cb_modo_t.addItem("O rótulo inteiro", textos.ROTULO)
+        self.cb_modo_t.setToolTip("Rótulo inteiro: todo o texto do rótulo que contém a busca "
+                                  "vira o novo valor.")
+        f.addRow("Trocar:", self.cb_modo_t)
+        self.ck_maiusc = QCheckBox("Diferenciar maiúsculas e minúsculas")
+        self.ck_palavra = QCheckBox("Só palavra inteira")
+        f.addRow(self.ck_maiusc)
+        f.addRow(self.ck_palavra)
+        for sinal in (self.ed_procura.textChanged, self.ed_novo.textChanged,
+                      self.cb_modo_t.currentIndexChanged, self.ck_maiusc.toggled,
+                      self.ck_palavra.toggled):
+            sinal.connect(self._invalida_busca)
+        self.ed_procura.returnPressed.connect(self.executa_localizar)
+        self.bt_localiza = QPushButton("Localizar")
+        self.bt_localiza.clicked.connect(self.executa_localizar)
+        f.addRow(self.bt_localiza)
+        dir_.addWidget(cx)
+
+        cx2 = QGroupBox("Ocorrências")
+        v2 = QVBoxLayout(cx2)
+        self.lb_ocorr = QLabel("Digite o texto e clique em Localizar.")
+        self.lb_ocorr.setObjectName("appSub")
+        v2.addWidget(self.lb_ocorr)
+        self.tab_ocorr = QTableWidget(0, 3)
+        self.tab_ocorr.setHorizontalHeaderLabels(["Layout / rótulo", "Texto atual", "Texto novo"])
+        self.tab_ocorr.verticalHeader().setVisible(False)
+        self.tab_ocorr.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tab_ocorr.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tab_ocorr.setWordWrap(False)
+        cab = self.tab_ocorr.horizontalHeader()
+        cab.setSectionResizeMode(0, QHeaderView.Interactive)
+        self.tab_ocorr.setColumnWidth(0, 190)
+        self.tab_ocorr.setTextElideMode(Qt.ElideRight)
+        cab.setSectionResizeMode(1, QHeaderView.Stretch)
+        cab.setSectionResizeMode(2, QHeaderView.Stretch)
+        v2.addWidget(self.tab_ocorr)
+        dir_.addWidget(cx2, 1)
+
+        self.bt_subst = QPushButton("Substituir")
+        self.bt_subst.setObjectName("primario")
+        self.bt_subst.setCursor(Qt.PointingHandCursor)
+        self.bt_subst.setEnabled(False)
+        self.bt_subst.clicked.connect(self.executa_substituir)
+        dir_.addWidget(self.bt_subst)
+        g.addLayout(dir_, 3)
+        self._ocorrencias = []
+        return w
+
     # ------------------------------------------------------------ listas
     def atualiza_listas(self):
         marcados = {self.lista_r.item(i).data(Qt.UserRole) for i in range(self.lista_r.count())
                     if self.lista_r.item(i).checkState() == Qt.Checked}
+        marcados_t = {self.lista_t.item(i).data(Qt.UserRole) for i in range(self.lista_t.count())
+                      if self.lista_t.item(i).checkState() == Qt.Checked}
+        primeira = self.lista_t.count() == 0
         self.lista_r.blockSignals(True)
+        self.lista_t.blockSignals(True)
         self.lista_r.clear()
+        self.lista_t.clear()
         self.lista_p.clear()
         nomes = []
         for lay in sorted(_layouts(), key=lambda l: l.name().lower()):
@@ -441,15 +538,23 @@ class LayoutScalerDialog(QDialog):
             a.setFlags(a.flags() | Qt.ItemIsUserCheckable)
             a.setCheckState(Qt.Checked if nome in marcados else Qt.Unchecked)
             self.lista_r.addItem(a)
+            t = QListWidgetItem(texto)
+            t.setData(Qt.UserRole, nome)
+            t.setFlags(t.flags() | Qt.ItemIsUserCheckable)
+            t.setCheckState(Qt.Checked if (primeira or nome in marcados_t) else Qt.Unchecked)
+            self.lista_t.addItem(t)
             b = QListWidgetItem(texto)
             b.setData(Qt.UserRole, nome)
             self.lista_p.addItem(b)
         self.lista_r.blockSignals(False)
+        self.lista_t.blockSignals(False)
         for i in reversed(range(self.fila.count())):
             if self.fila.item(i).data(Qt.UserRole) not in nomes:
                 self.fila.takeItem(i)
         self._filtra(self.lista_r, self.filtro_r.text())
         self._filtra(self.lista_p, self.filtro_p.text())
+        self._filtra(self.lista_t, self.filtro_t.text())
+        self._invalida_busca()
         self._atualiza_previa()
 
     @staticmethod
@@ -459,9 +564,10 @@ class LayoutScalerDialog(QDialog):
             it = lista.item(i)
             it.setHidden(bool(t) and t not in it.text().lower())
 
-    def _marca_todos(self, estado):
-        for i in range(self.lista_r.count()):
-            it = self.lista_r.item(i)
+    def _marca_todos(self, estado, lista=None):
+        lista = lista or self.lista_r
+        for i in range(lista.count()):
+            it = lista.item(i)
             if not it.isHidden():
                 it.setCheckState(estado)
 
@@ -709,6 +815,84 @@ class LayoutScalerDialog(QDialog):
         self._escreve("titulo", f"Concluído: {ok}/{len(layouts)} layout(s), {rel.erros} erro(s).")
         if self.ck_abrir.isChecked() and ok:
             QDesktopServices.openUrl(QUrl.fromLocalFile(pasta))
+
+    def _marcados_t(self):
+        ger = QgsProject.instance().layoutManager()
+        out = []
+        for i in range(self.lista_t.count()):
+            it = self.lista_t.item(i)
+            if it.checkState() == Qt.Checked:
+                lay = ger.layoutByName(it.data(Qt.UserRole))
+                if lay is not None:
+                    out.append(lay)
+        return out
+
+    def _invalida_busca(self, *a):
+        if not hasattr(self, "tab_ocorr"):
+            return
+        self._ocorrencias = []
+        self.tab_ocorr.setRowCount(0)
+        self.bt_subst.setEnabled(False)
+        self.bt_subst.setText("Substituir")
+        self.lb_ocorr.setText("Digite o texto e clique em Localizar.")
+
+    @staticmethod
+    def _uma_linha(t):
+        t = " ↵ ".join(l.strip() for l in t.splitlines() if l.strip())
+        return t if len(t) <= 160 else t[:160] + "…"
+
+    def executa_localizar(self):
+        layouts = self._marcados_t()
+        if not layouts:
+            QMessageBox.information(self, "Layout Scaler", "Marque pelo menos um layout.")
+            return
+        try:
+            oc = textos.localiza(layouts, self.ed_procura.text(), self.ed_novo.text(),
+                                 self.cb_modo_t.currentData(), self.ck_maiusc.isChecked(),
+                                 self.ck_palavra.isChecked())
+        except ValueError as e:
+            QMessageBox.information(self, "Layout Scaler", str(e))
+            return
+        self._invalida_busca()
+        self._ocorrencias = oc
+        self.tab_ocorr.setRowCount(len(oc))
+        for r, o in enumerate(oc):
+            a = QTableWidgetItem(f"{o.layout.name()} / {o.nome_item}")
+            a.setToolTip(f"Layout: {o.layout.name()} — rótulo: {o.nome_item}")
+            a.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+            a.setCheckState(Qt.Checked)
+            self.tab_ocorr.setItem(r, 0, a)
+            for c, t in ((1, o.atual), (2, o.novo)):
+                it = QTableWidgetItem(self._uma_linha(t))
+                it.setToolTip(t)
+                it.setFlags(Qt.ItemIsEnabled)
+                self.tab_ocorr.setItem(r, c, it)
+        n_lay = len({o.layout.name() for o in oc})
+        if oc:
+            total = sum(o.achados for o in oc)
+            self.lb_ocorr.setText(f"{total} ocorrência(s) em {len(oc)} rótulo(s) de {n_lay} "
+                                  f"layout(s). Desmarque o que não deve mudar.")
+            self.bt_subst.setEnabled(True)
+            self.bt_subst.setText(f"Substituir em {len(oc)} rótulo(s)")
+        else:
+            self.lb_ocorr.setText("Nenhum rótulo contém esse texto nos layouts marcados.")
+
+    def executa_substituir(self):
+        escolhidas = [o for r, o in enumerate(self._ocorrencias)
+                      if self.tab_ocorr.item(r, 0).checkState() == Qt.Checked]
+        if not escolhidas:
+            QMessageBox.information(self, "Layout Scaler", "Nenhuma ocorrência marcada.")
+            return
+        rel = Relatorio(self._escreve)
+        rel.titulo(f"Substituir \"{self.ed_procura.text()}\" por \"{self.ed_novo.text()}\"")
+        feitas = textos.aplica(escolhidas, rel.aviso)
+        for o in feitas:
+            rel.info(f"{o.layout.name()} / {o.nome_item}: {self._uma_linha(o.atual)} → "
+                     f"{self._uma_linha(o.novo)}")
+        self._escreve("titulo", f"Concluído: {len(feitas)} rótulo(s) alterado(s). "
+                                f"Salve o projeto para manter; Ctrl+Z desfaz no editor de layout.")
+        self.iface.messageBar().pushSuccess("Layout Scaler", f"{len(feitas)} rótulo(s) alterado(s).")
+        self._invalida_busca()
 
     # ------------------------------------------------------------ config
     def _carrega_config(self):

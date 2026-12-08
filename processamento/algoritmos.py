@@ -3,10 +3,11 @@
 import os
 
 from qgis.core import (
-    QgsProcessing, QgsProcessingAlgorithm, QgsProcessingProvider, QgsProcessingException,
+    QgsProcessingAlgorithm, QgsProcessingProvider, QgsProcessingException,
     QgsProcessingParameterLayout, QgsProcessingParameterEnum, QgsProcessingParameterNumber,
     QgsProcessingParameterBoolean, QgsProcessingParameterFileDestination,
-    QgsProcessingOutputString, QgsProcessingOutputFile, QgsProject, QgsPrintLayout,
+    QgsProcessingParameterString, QgsProcessingOutputString, QgsProcessingOutputNumber,
+    QgsProject, QgsPrintLayout,
 )
 from qgis.PyQt.QtGui import QIcon
 
@@ -14,6 +15,7 @@ from ..core.papers import PAPEIS
 from ..core.scaler import (Opcoes, RedimensionadorLayout, Relatorio,
                            ARREDONDAR_PROXIMO, ARREDONDAR_CIMA, ARREDONDAR_EXATA)
 from ..core import exporter
+from ..core import textos
 
 ICONE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "icon.png")
 PAPEIS_LISTA = list(PAPEIS.keys()) + ["Personalizado"]
@@ -176,6 +178,53 @@ class ExportarLayout(_Base):
         return {"OUTPUT": saida}
 
 
+class SubstituirTexto(_Base):
+    def name(self):
+        return "substituir_texto"
+
+    def displayName(self):
+        return "Substituir texto em layouts"
+
+    def shortHelpString(self):
+        return ("Procura um texto nos rótulos dos layouts e troca pelo novo valor: só o trecho "
+                "encontrado ou o rótulo inteiro. Sem layout escolhido, procura em todos os layouts "
+                "do projeto. Salve o projeto depois para manter as alterações.")
+
+    def initAlgorithm(self, config=None):
+        self.addParameter(QgsProcessingParameterLayout(
+            "LAYOUT", "Layout (vazio = todos os layouts do projeto)", optional=True))
+        self.addParameter(QgsProcessingParameterString("PROCURAR", "Procurar"))
+        self.addParameter(QgsProcessingParameterString(
+            "SUBSTITUIR", "Substituir por", defaultValue="", optional=True))
+        self.addParameter(QgsProcessingParameterEnum(
+            "MODO", "Trocar", ["Só o trecho encontrado", "O rótulo inteiro"], defaultValue=0))
+        self.addParameter(QgsProcessingParameterBoolean(
+            "MAIUSCULAS", "Diferenciar maiúsculas e minúsculas", False))
+        self.addParameter(QgsProcessingParameterBoolean("PALAVRA", "Só palavra inteira", False))
+        self.addOutput(QgsProcessingOutputNumber("ROTULOS", "Rótulos alterados"))
+
+    def processAlgorithm(self, parameters, context, feedback):
+        if parameters.get("LAYOUT"):
+            layouts = [self._layout(parameters, context)]
+        else:
+            layouts = [l for l in QgsProject.instance().layoutManager().layouts()
+                       if isinstance(l, QgsPrintLayout)]
+        procurar = self.parameterAsString(parameters, "PROCURAR", context)
+        novo = self.parameterAsString(parameters, "SUBSTITUIR", context) or ""
+        modo = [textos.TRECHO, textos.ROTULO][self.parameterAsEnum(parameters, "MODO", context)]
+        try:
+            oc = textos.localiza(layouts, procurar, novo, modo,
+                                 self.parameterAsBool(parameters, "MAIUSCULAS", context),
+                                 self.parameterAsBool(parameters, "PALAVRA", context))
+        except ValueError as e:
+            raise QgsProcessingException(str(e))
+        feitas = textos.aplica(oc, feedback.pushWarning)
+        for o in feitas:
+            feedback.pushInfo(f"{o.layout.name()} / {o.nome_item}: {o.atual!r} → {o.novo!r}")
+        feedback.pushInfo(f"{len(feitas)} rótulo(s) alterado(s) em {len(layouts)} layout(s).")
+        return {"ROTULOS": len(feitas)}
+
+
 class Provedor(QgsProcessingProvider):
     def id(self):
         return "layoutscaler"
@@ -189,3 +238,4 @@ class Provedor(QgsProcessingProvider):
     def loadAlgorithms(self):
         self.addAlgorithm(RedimensionarLayout())
         self.addAlgorithm(ExportarLayout())
+        self.addAlgorithm(SubstituirTexto())

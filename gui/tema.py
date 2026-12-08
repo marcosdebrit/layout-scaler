@@ -133,6 +133,18 @@ QListWidget::indicator { width: 15px; height: 15px; border: 1px solid %(borda_fo
 QListWidget::indicator:checked { background: %(acento)s; border-color: %(acento)s;
                                  image: url(%(rec)s/check.svg); }
 
+QTableWidget { background: %(campo)s; border: 1px solid %(borda)s; border-radius: 8px;
+               gridline-color: %(borda)s; outline: 0; }
+QTableWidget::item { padding: 4px 6px; border: none; }
+QTableWidget::indicator { width: 15px; height: 15px; border: 1px solid %(borda_forte)s;
+                          border-radius: 4px; background: %(campo)s; }
+QTableWidget::indicator:checked { background: %(acento)s; border-color: %(acento)s;
+                                  image: url(%(rec)s/check.svg); }
+QHeaderView { background: transparent; }
+QHeaderView::section { background: %(botao)s; color: %(texto_suave)s; border: none;
+                       border-bottom: 1px solid %(borda)s; padding: 6px 8px; font-weight: bold; }
+QTableCornerButton::section { background: %(botao)s; border: none; }
+
 QTextEdit { background: %(log)s; border: 1px solid %(borda)s; border-radius: 8px; padding: 4px; }
 
 /* ---------- botões */

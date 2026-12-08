@@ -30,9 +30,17 @@ Dentro do editor de layout: menu **Layout › Redimensionar este layout (Layout 
   ativo gera o atlas inteiro.
 - **PDF único**: junta todos os layouts da fila em um só arquivo, cada página no seu tamanho.
 
+## Aba Substituir texto
+- Procura um texto nos rótulos dos layouts marcados e troca pelo novo valor.
+- **Trocar**: *só o trecho encontrado* ou *o rótulo inteiro* (todo o texto do rótulo vira o novo valor).
+- Opções: diferenciar maiúsculas/minúsculas e só palavra inteira. Deixe "Substituir por" vazio para
+  apagar o trecho.
+- **Localizar** mostra a prévia (texto atual → novo); desmarque o que não deve mudar e clique em
+  **Substituir**. Cada troca pode ser desfeita com Ctrl+Z no editor de layout. Salve o projeto depois.
+
 ## Processamento
-Caixa de Ferramentas › Layout Scaler › *Redimensionar layout para outro papel* e
-*Exportar layout (PDF/PNG)*. Ambos funcionam em **Executar como processo em lote** e em modelos.
+Caixa de Ferramentas › Layout Scaler › *Redimensionar layout para outro papel*,
+*Exportar layout (PDF/PNG)* e *Substituir texto em layouts*. Todos funcionam em **Executar como processo em lote** e em modelos.
 
 ## Limitações conhecidas
 - Tamanhos definidos por expressão (simbologia/rótulos) não são ampliados.
