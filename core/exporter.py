@@ -46,7 +46,7 @@ def _maior_lado_mm(layout):
     maior = 0.0
     col = layout.pageCollection()
     for n in range(col.pageCount()):
-        tam = conv.convert(col.page(n).pageSize(), QgsUnitTypes.LayoutMillimeters)
+        tam = conv.convert(col.page(n).pageSize(), QgsUnitTypes.LayoutUnit.LayoutMillimeters)
         maior = max(maior, tam.width(), tam.height())
     return maior
 
@@ -164,7 +164,7 @@ def exporta_pdf_unico(layouts, caminho, dpi=300, progresso=None, aviso=None):
                 if _excluida(pg):
                     continue
                 tam = QgsLayoutMeasurementConverter().convert(pg.pageSize(),
-                                                              QgsUnitTypes.LayoutMillimeters)
+                                                              QgsUnitTypes.LayoutUnit.LayoutMillimeters)
                 pl = QPageLayout(QPageSize(QSizeF(tam.width(), tam.height()),
                                            QPageSize.Unit.Millimeter, "", QPageSize.SizeMatchPolicy.ExactMatch),
                                  QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0))

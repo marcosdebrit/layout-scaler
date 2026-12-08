@@ -34,7 +34,7 @@ def _layouts():
 
 def _tamanho_mm(layout):
     pg = layout.pageCollection().page(0)
-    t = QgsLayoutMeasurementConverter().convert(pg.pageSize(), QgsUnitTypes.LayoutMillimeters)
+    t = QgsLayoutMeasurementConverter().convert(pg.pageSize(), QgsUnitTypes.LayoutUnit.LayoutMillimeters)
     return t.width(), t.height()
 
 
@@ -307,7 +307,7 @@ class LayoutScalerDialog(QDialog):
         self.sp_dpi_r.setSuffix(" dpi")
         f3.addRow("Resolução final:", self.sp_dpi_r)
         self.pasta_r = QgsFileWidget()
-        self.pasta_r.setStorageMode(QgsFileWidget.GetDirectory)
+        self.pasta_r.setStorageMode(QgsFileWidget.StorageMode.GetDirectory)
         f3.addRow("Pasta:", self.pasta_r)
         self.ck_criar.toggled.connect(self._modo_coerente)
         self.ck_pdf_r.toggled.connect(self._modo_coerente)
@@ -416,7 +416,7 @@ class LayoutScalerDialog(QDialog):
         gl.addWidget(self.ed_unico, 2, 1, 1, 2)
         gl.addWidget(QLabel("Pasta:"), 3, 0)
         self.pasta_p = QgsFileWidget()
-        self.pasta_p.setStorageMode(QgsFileWidget.GetDirectory)
+        self.pasta_p.setStorageMode(QgsFileWidget.StorageMode.GetDirectory)
         gl.addWidget(self.pasta_p, 3, 1, 1, 2)
         self.ck_abrir = QCheckBox("Abrir a pasta ao terminar")
         self.ck_abrir.setChecked(True)

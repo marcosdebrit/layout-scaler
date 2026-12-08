@@ -264,14 +264,14 @@ class RedimensionadorLayout:
 
     def _prepara(self, layout):
         pg = layout.pageCollection().page(0)
-        tam = QgsLayoutMeasurementConverter().convert(pg.pageSize(), QgsUnitTypes.LayoutMillimeters)
+        tam = QgsLayoutMeasurementConverter().convert(pg.pageSize(), QgsUnitTypes.LayoutUnit.LayoutMillimeters)
         larg, alt = tam.width(), tam.height()
         self.papel_origem = identifica_papel(larg, alt)
         dl, da = self.op.dimensoes()
         (self.fator, self.dx_mm, self.dy_mm,
          self.alvo_larg, self.alvo_alt, mesma) = calcula_transformacao(larg, alt, dl, da)
         self.xml = EscalaXml(self.fator)
-        mm2lu = layout.convertToLayoutUnits(QgsLayoutMeasurement(1, QgsUnitTypes.LayoutMillimeters))
+        mm2lu = layout.convertToLayoutUnits(QgsLayoutMeasurement(1, QgsUnitTypes.LayoutUnit.LayoutMillimeters))
         self.dx, self.dy = self.dx_mm * mm2lu, self.dy_mm * mm2lu
         self.rel.info(f"Papel: {self.papel_origem or f'{larg:.0f}x{alt:.0f} mm'} → "
                       f"{self.op.rotulo_papel()} ({self.alvo_larg:.0f} x {self.alvo_alt:.0f} mm), "
@@ -479,7 +479,7 @@ class RedimensionadorLayout:
             raise RuntimeError("não foi possível duplicar o layout")
 
         lu = lay.units()
-        mm2lu = lay.convertToLayoutUnits(QgsLayoutMeasurement(1, QgsUnitTypes.LayoutMillimeters))
+        mm2lu = lay.convertToLayoutUnits(QgsLayoutMeasurement(1, QgsUnitTypes.LayoutUnit.LayoutMillimeters))
         for pg in lay.pageCollection().pages():
             pg.setPageSize(QgsLayoutSize(self.alvo_larg * mm2lu, self.alvo_alt * mm2lu, lu))
 
@@ -563,9 +563,9 @@ class RedimensionadorLayout:
             painter.end()
 
     _ALINH = {
-        QgsScaleBarSettings.AlignLeft: Qt.AlignmentFlag.AlignLeft,
-        QgsScaleBarSettings.AlignMiddle: Qt.AlignmentFlag.AlignHCenter,
-        QgsScaleBarSettings.AlignRight: Qt.AlignmentFlag.AlignRight,
+        QgsScaleBarSettings.Alignment.AlignLeft: Qt.AlignmentFlag.AlignLeft,
+        QgsScaleBarSettings.Alignment.AlignMiddle: Qt.AlignmentFlag.AlignHCenter,
+        QgsScaleBarSettings.Alignment.AlignRight: Qt.AlignmentFlag.AlignRight,
     }
 
     def _rotulo_escala_numerica(self, layout, sb):

@@ -34,7 +34,7 @@ class _Base(QgsProcessingAlgorithm):
 
     def flags(self):
         # mexe em objetos do projeto: precisa rodar na thread principal
-        return super().flags() | QgsProcessingAlgorithm.FlagNoThreading
+        return super().flags() | QgsProcessingAlgorithm.Flag.FlagNoThreading
 
     def createInstance(self):
         return self.__class__()
