@@ -1,4 +1,4 @@
-# Layout Scaler — plugin QGIS
+# Layout Scaler - plugin QGIS
 
 Redimensiona layouts de impressão entre tamanhos de papel e plota vários layouts de uma vez.
 
